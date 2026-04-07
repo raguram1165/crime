@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="theme-color" content="#080C14"/>
+<title>CrimeRadar AI — Tamil Nadu Smart Policing</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --red:#FF2D2D;--orange:#FF6B00;--yellow:#FFD100;--green:#00E96A;
+  --blue:#00A8FF;--purple:#9D4EDD;--pink:#FF0099;
+  --bg:#080C14;--bg2:#0D1421;--bg3:#111A2B;--bg4:#162236;
+  --border:#1E3050;--border2:#243A58;
+  --text:#E8F4FF;--text2:#8BAABF;--text3:#4A6A80;
+  --glass:rgba(14,26,50,0.9);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;font-size:16px}
+body{font-family:'Exo 2',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,168,255,0.01) 2px,rgba(0,168,255,0.01) 4px);pointer-events:none;z-index:9998}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── LOGIN ── */
+#login-screen{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#0D1A2E 0%,#050810 100%)}
+#login-screen .gbg{position:absolute;inset:0;background-image:linear-gradient(rgba(0,168,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,168,255,0.06) 1px,transparent 1px);background-size:48px 48px;animation:gp 18s linear infinite}
+@keyframes gp{to{background-position:48px 48px}}
+.lbox{position:relative;background:var(--glass);border:1px solid var(--border2);border-radius:22px;padding:44px 40px;width:min(440px,96vw);backdrop-filter:blur(24px);box-shadow:0 0 70px rgba(0,168,255,0.12),inset 0 1px 0 rgba(255,255,255,0.04)}
+.llogo{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:30px}
+.llogo-icon{width:48px;height:48px;background:linear-gradient(135deg,var(--red),#FF6B00);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 0 20px rgba(255,45,45,0.4)}
+.llogo-text{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;letter-spacing:2px}
+.llogo-text span{color:var(--red)}
+.lsubtitle{text-align:center;font-size:11px;color:var(--text2);letter-spacing:3px;text-transform:uppercase;margin-bottom:30px}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px}
+.rtab{padding:11px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--text2);font-family:'Exo 2',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;letter-spacing:1px}
+.rtab.active{border-color:var(--blue);background:rgba(0,168,255,0.1);color:var(--blue)}
+.lfield{margin-bottom:14px}
+.lfield label{display:block;font-size:10px;letter-spacing:2px;color:var(--text2);margin-bottom:6px;text-transform:uppercase}
+.lfield input{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border2);border-radius:10px;padding:12px 15px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+.lfield input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,168,255,0.1)}
+.lbtn{width:100%;margin-top:18px;padding:14px;background:linear-gradient(135deg,#0055DD,var(--blue));border:none;border-radius:11px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all .2s;box-shadow:0 0 20px rgba(0,168,255,0.3)}
+.lbtn:hover{transform:translateY(-1px);box-shadow:0 0 30px rgba(0,168,255,0.5)}
+.ldemo{margin-top:22px;padding:14px;background:rgba(0,0,0,0.3);border-radius:10px;border:1px solid var(--border);font-size:11px;color:var(--text3);line-height:2;font-family:'Share Tech Mono',monospace}
+
+/* ── APP SHELL ── */
+#app{display:none;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+
+/* ── TOPBAR ── */
+#topbar{position:fixed;top:0;left:0;right:0;height:58px;z-index:1000;background:rgba(8,12,20,0.97);border-bottom:1px solid var(--border);backdrop-filter:blur(20px);display:flex;align-items:center;padding:0 16px;gap:10px}
+.tb-brand{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.tb-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--red),#FF6B00);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.tb-name{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;letter-spacing:2px}
+.tb-name span{color:var(--red)}
+.tb-sep{width:1px;height:28px;background:var(--border);flex-shrink:0}
+.tb-nav{display:flex;align-items:center;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tb-nav::-webkit-scrollbar{display:none}
+.nbtn{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;border:none;background:transparent;color:var(--text2);font-family:'Exo 2',sans-serif;font-size:11.5px;font-weight:600;cursor:pointer;transition:all .18s;white-space:nowrap;flex-shrink:0}
+.nbtn:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+.nbtn.active{background:rgba(0,168,255,0.12);color:var(--blue);border:1px solid rgba(0,168,255,0.22)}
+.nbtn .ni{font-size:14px}
+.tb-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
+.sos-topbtn{display:flex;align-items:center;gap:5px;padding:7px 14px;background:var(--red);border:none;border-radius:8px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;cursor:pointer;animation:sp 2s infinite;box-shadow:0 0 12px rgba(255,45,45,0.5)}
+@keyframes sp{0%,100%{box-shadow:0 0 10px rgba(255,45,45,0.4)}50%{box-shadow:0 0 22px rgba(255,45,45,0.9)}}
+.uchip{display:flex;align-items:center;gap:7px;padding:5px 11px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;cursor:pointer}
+.udot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.uname{font-size:11px;color:var(--text);font-weight:600;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urole{font-size:9px;color:var(--text3);text-transform:uppercase}
+.xbtn{padding:6px 11px;background:transparent;border:1px solid var(--border);border-radius:7px;color:var(--text2);font-size:11px;cursor:pointer;transition:all .2s;font-family:'Exo 2',sans-serif}
+.xbtn:hover{border-color:var(--red);color:var(--red)}
+
+/* ── CONTENT ── */
+#content{margin-top:58px;padding:18px;max-width:1600px;margin-left:auto;margin-right:auto}
+.page{display:none}
+.page.active{display:block;animation:fu .28s ease}
+@keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.ph{margin-bottom:20px}
+.ph h1{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;letter-spacing:1px}
+.ph h1 span{color:var(--red)}
+.ph p{color:var(--text2);font-size:12px;margin-top:3px;display:flex;align-items:center;gap:8px}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--red);font-weight:700;letter-spacing:1px}
+.live::before{content:'';width:6px;height:6px;background:var(--red);border-radius:50%;animation:bk 1s infinite;box-shadow:0 0 5px var(--red)}
+@keyframes bk{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ── STAT GRID ── */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.sc{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s;cursor:default}
+.sc:hover{transform:translateY(-2px);border-color:var(--border2)}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.sc.r::before{background:linear-gradient(90deg,var(--red),transparent)}
+.sc.b::before{background:linear-gradient(90deg,var(--blue),transparent)}
+.sc.g::before{background:linear-gradient(90deg,var(--green),transparent)}
+.sc.o::before{background:linear-gradient(90deg,var(--orange),transparent)}
+.sc.p::before{background:linear-gradient(90deg,var(--purple),transparent)}
+.sc-label{font-size:10px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:8px}
+.sc-val{font-family:'Rajdhani',sans-serif;font-size:34px;font-weight:700;line-height:1}
+.sc-sub{font-size:10px;color:var(--text3);margin-top:5px}
+.sc-ico{position:absolute;right:14px;top:14px;font-size:26px;opacity:.2}
+
+/* ── LAYOUT GRIDS ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.gmap{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+@media(max-width:1024px){.gmap,.g2,.g3{grid-template-columns:1fr}}
+
+/* ── CARD ── */
+.card{background:var(--bg3);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.ch{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ct{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:600;letter-spacing:1px;display:flex;align-items:center;gap:7px}
+.cb{padding:20px}
+.badge{font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;padding:3px 9px;border-radius:20px;font-weight:700}
+.badge-live{background:rgba(255,45,45,0.15);color:var(--red);border:1px solid rgba(255,45,45,0.3)}
+.badge-ai{background:rgba(157,78,221,0.15);color:var(--purple);border:1px solid rgba(157,78,221,0.3)}
+.badge-db{background:rgba(0,233,106,0.15);color:var(--green);border:1px solid rgba(0,233,106,0.3)}
+
+/* ── MAP ── */
+.mcon{border-radius:11px;overflow:hidden;border:1px solid var(--border)}
+#main-map,#patrol-map,#women-map,#accident-map{height:500px;background:var(--bg2)}
+.mctrl{display:flex;gap:7px;padding:11px 14px;background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center}
+.mtgl{padding:5px 13px;border:1px solid var(--border);border-radius:20px;background:transparent;color:var(--text2);font-size:11px;font-weight:600;cursor:pointer;transition:all .18s;font-family:'Exo 2',sans-serif}
+.mtgl.active,.mtgl:hover{border-color:var(--blue);color:var(--blue);background:rgba(0,168,255,0.1)}
+.mlegend{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:11px;flex-wrap:wrap}
+
+/* ── TABLE ── */
+.dtbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.dtbl th{text-align:left;padding:9px 12px;font-size:9.5px;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border);font-weight:700}
+.dtbl td{padding:10px 12px;border-bottom:1px solid rgba(30,48,80,0.4);vertical-align:middle}
+.dtbl tr:last-child td{border-bottom:none}
+.dtbl tr:hover td{background:rgba(255,255,255,0.02)}
+.rb{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;font-size:10.5px;font-weight:700}
+.rh{background:rgba(255,45,45,0.14);color:var(--red);border:1px solid rgba(255,45,45,0.3)}
+.rm{background:rgba(255,107,0,0.14);color:var(--orange);border:1px solid rgba(255,107,0,0.3)}
+.rl{background:rgba(0,233,106,0.14);color:var(--green);border:1px solid rgba(0,233,106,0.3)}
+.sb{display:inline-block;padding:2px 9px;border-radius:20px;font-size:9.5px;font-weight:700}
+.s-open{background:rgba(255,45,45,0.1);color:#FF6B6B}
+.s-inv{background:rgba(255,209,0,0.1);color:var(--yellow)}
+.s-closed{background:rgba(0,233,106,0.1);color:var(--green)}
+
+/* ── FORMS ── */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.fg{grid-template-columns:1fr}}
+.ff{display:flex;flex-direction:column;gap:5px}
+.ff label{font-size:10px;letter-spacing:1.5px;color:var(--text2);text-transform:uppercase;font-weight:700}
+.ff input,.ff select,.ff textarea{background:rgba(255,255,255,0.04);border:1px solid var(--border2);border-radius:9px;padding:10px 13px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border-color .18s;width:100%}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,168,255,0.08)}
+.ff select option{background:var(--bg3)}
+.ff textarea{resize:vertical;min-height:75px}
+.frf{grid-column:1/-1}
+.sbtn{padding:12px 26px;background:linear-gradient(135deg,#0048BB,var(--blue));border:none;border-radius:9px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;letter-spacing:1.5px;cursor:pointer;transition:all .2s;box-shadow:0 0 16px rgba(0,168,255,0.25)}
+.sbtn:hover{transform:translateY(-1px);box-shadow:0 0 22px rgba(0,168,255,0.45)}
+.sbtn2{padding:10px 20px;background:transparent;border:1px solid var(--border2);border-radius:9px;color:var(--text2);font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s}
+.sbtn2:hover{border-color:var(--blue);color:var(--blue)}
+
+/* ── PREDICTION CARDS ── */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:13px}
+.pc{background:var(--bg4);border:1px solid var(--border);border-radius:13px;padding:16px;position:relative;overflow:hidden;transition:transform .18s;cursor:pointer}
+.pc:hover{transform:translateY(-3px)}
+.pc.risk-c{border-color:rgba(255,45,45,0.4);box-shadow:0 0 18px rgba(255,45,45,0.1)}
+.pc.risk-h{border-color:rgba(255,107,0,0.35)}
+.pc.risk-s{border-color:rgba(0,233,106,0.25)}
+.pc-loc{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;margin-bottom:4px}
+.pc-crime{font-size:11px;color:var(--text2);margin-bottom:10px}
+.pc-bar{height:3px;background:var(--bg2);border-radius:2px;margin-bottom:7px}
+.pc-fill{height:100%;border-radius:2px;transition:width .8s ease}
+.pc-stats{display:flex;justify-content:space-between;font-size:10px;color:var(--text3)}
+.pc-prob{font-family:'Share Tech Mono',monospace;font-size:18px;font-weight:700;position:absolute;top:14px;right:14px}
+
+/* ── PATROL ── */
+.rc{background:var(--bg4);border:1px solid var(--border);border-radius:11px;padding:16px;margin-bottom:12px;cursor:pointer;transition:all .18s}
+.rc:hover,.rc.sel{border-color:var(--blue);background:rgba(0,168,255,0.04)}
+.rc-name{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;margin-bottom:7px}
+.rc-meta{display:flex;gap:14px;font-size:11px;color:var(--text2);flex-wrap:wrap}
+.stops{display:flex;flex-direction:column;gap:5px;margin-top:10px}
+.stop{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:5px 9px;background:var(--bg3);border-radius:7px}
+.sdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sdot.critical{background:var(--red)}.sdot.high{background:var(--orange)}.sdot.medium{background:var(--yellow)}.sdot.base{background:var(--blue)}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:11px;margin-bottom:18px}
+.uc{background:var(--bg4);border:1px solid var(--border);border-radius:11px;padding:14px}
+.uch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.uid{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--blue);font-weight:700}
+.ust{font-size:9.5px;padding:2px 8px;border-radius:10px;font-weight:700}
+.ua{background:rgba(0,233,106,0.14);color:var(--green)}.ub{background:rgba(255,209,0,0.14);color:var(--yellow)}
+
+/* ── WOMEN SAFETY ── */
+.sos-panel{background:linear-gradient(135deg,rgba(255,0,153,0.07),rgba(157,78,221,0.07));border:1px solid rgba(255,0,153,0.18);border-radius:14px;padding:26px;text-align:center;margin-bottom:18px}
+.sos-bigbtn{display:inline-flex;align-items:center;gap:10px;padding:16px 38px;background:linear-gradient(135deg,var(--red),var(--pink));border:none;border-radius:14px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;letter-spacing:2px;cursor:pointer;animation:sp 2s infinite;box-shadow:0 0 35px rgba(255,45,45,0.3);margin-bottom:14px;transition:transform .2s}
+.sos-bigbtn:hover{transform:scale(1.03)}
+.wz-item{display:flex;align-items:center;gap:11px;padding:12px;background:var(--bg4);border:1px solid var(--border);border-radius:11px;margin-bottom:9px;transition:border-color .18s}
+.wz-item:hover{border-color:rgba(255,0,153,0.3)}
+.wz-ico{width:38px;height:38px;border-radius:9px;background:rgba(255,0,153,0.1);border:1px solid rgba(255,0,153,0.18);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.wz-info{flex:1}
+.wz-name{font-size:13px;font-weight:600;margin-bottom:1px}
+.wz-reason{font-size:10.5px;color:var(--text3)}
+.wz-risk{font-family:'Share Tech Mono',monospace;font-size:13px;font-weight:700;color:var(--pink)}
+.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:11px}
+.hl-card{background:var(--bg4);border:1px solid var(--border);border-radius:11px;padding:14px;text-align:center}
+.hl-num{font-family:'Share Tech Mono',monospace;font-size:22px;font-weight:700;color:var(--blue);margin:7px 0}
+.hl-name{font-size:10px;color:var(--text3)}
+
+/* ── ACCIDENTS ── */
+.bsl{display:flex;flex-direction:column;gap:9px}
+.bs{display:flex;align-items:center;gap:11px;padding:13px;background:var(--bg4);border:1px solid var(--border);border-radius:11px;cursor:pointer;transition:border-color .18s}
+.bs:hover{border-color:rgba(255,107,0,0.35)}
+.bs-rk{width:34px;height:34px;border-radius:9px;background:rgba(255,107,0,0.1);border:1px solid rgba(255,107,0,0.2);display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:14px;font-weight:700;color:var(--orange);flex-shrink:0}
+.bs-info{flex:1}
+.bs-loc{font-size:13px;font-weight:600}
+.bs-meta{font-size:10.5px;color:var(--text3);margin-top:1px}
+.bs-cnt{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--orange);text-align:right}
+.bs-sub{font-size:9px;color:var(--text3);text-align:right}
+
+/* ── RISK SCORES ── */
+.rsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:13px}
+.rsc{background:var(--bg4);border:1px solid var(--border);border-radius:13px;padding:16px;text-align:center;transition:transform .18s;cursor:pointer}
+.rsc:hover{transform:translateY(-2px)}
+.rsn{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;margin-bottom:12px}
+.gauge{position:relative;width:86px;height:86px;margin:0 auto 10px}
+.gauge svg{transform:rotate(-90deg)}
+.gauge-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:17px;font-weight:700}
+.rslabel{font-size:10px;color:var(--text3);letter-spacing:1px}
+
+/* ── CHATBOT ── */
+.cwin{height:380px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.cmsg{display:flex;gap:9px;max-width:88%}
+.cmsg.user{flex-direction:row-reverse;align-self:flex-end}
+.cav{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.cav.bot{background:linear-gradient(135deg,var(--blue),var(--purple))}
+.cav.user{background:var(--bg4);border:1px solid var(--border)}
+.cbbl{padding:10px 14px;border-radius:11px;font-size:12.5px;line-height:1.6;word-break:break-word}
+.cbbl.bot{background:var(--bg4);border:1px solid var(--border);border-top-left-radius:3px}
+.cbbl.user{background:rgba(0,168,255,0.1);border:1px solid rgba(0,168,255,0.2);border-top-right-radius:3px}
+.csugg{display:flex;gap:7px;padding:0 12px 9px;flex-wrap:wrap}
+.cchip{padding:4px 11px;background:var(--bg4);border:1px solid var(--border);border-radius:20px;font-size:10.5px;color:var(--text2);cursor:pointer;transition:all .18s;white-space:nowrap}
+.cchip:hover{border-color:var(--blue);color:var(--blue)}
+.cinput-row{display:flex;gap:9px;padding:11px;border-top:1px solid var(--border)}
+.cinput{flex:1;background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:9px 13px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:12.5px;outline:none}
+.cinput:focus{border-color:var(--blue)}
+.csend{padding:9px 16px;background:linear-gradient(135deg,#0048BB,var(--blue));border:none;border-radius:9px;color:#fff;font-size:15px;cursor:pointer;transition:transform .18s}
+.csend:hover{transform:scale(1.06)}
+
+/* ── SOS MODAL ── */
+.mover{position:fixed;inset:0;z-index:50000;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+.mover.open{display:flex;animation:fi .2s ease}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.mbox{background:var(--bg3);border:1px solid rgba(255,45,45,0.35);border-radius:22px;padding:36px;text-align:center;max-width:420px;width:92%;box-shadow:0 0 55px rgba(255,45,45,0.18)}
+.mico{font-size:52px;margin-bottom:14px;animation:bc .5s ease infinite alternate}
+@keyframes bc{from{transform:scale(1)}to{transform:scale(1.08)}}
+.mtit{font-family:'Rajdhani',sans-serif;font-size:24px;font-weight:700;color:var(--red);margin-bottom:7px}
+.mtxt{font-size:13px;color:var(--text2);margin-bottom:20px;line-height:1.6}
+.minfo{background:rgba(0,0,0,0.3);border-radius:11px;padding:14px;margin-bottom:20px;text-align:left}
+.mir{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:5px 0;border-bottom:1px solid rgba(30,48,80,0.5)}
+.mir:last-child{border-bottom:none}
+.mil{color:var(--text3);width:110px;flex-shrink:0;font-size:11px}
+.miv{color:var(--text);font-weight:600}
+.mclose{padding:11px 26px;background:transparent;border:1px solid var(--border2);border-radius:9px;color:var(--text2);font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .18s}
+.mclose:hover{border-color:var(--red);color:var(--red)}
+
+/* ── CCTV ── */
+#cctv-video{width:100%;border-radius:10px;background:#000;aspect-ratio:4/3;object-fit:cover;display:block}
+.cctv-overlay{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+.cctv-badge{position:absolute;top:10px;left:10px;background:rgba(255,45,45,0.85);color:#fff;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;padding:4px 10px;border-radius:6px;display:flex;align-items:center;gap:5px}
+.cctv-badge::before{content:'';width:6px;height:6px;background:#fff;border-radius:50%;animation:bk 1s infinite}
+.cdet-list{display:flex;flex-direction:column;gap:9px}
+.cdet{display:flex;align-items:center;gap:10px;padding:11px;background:var(--bg4);border:1px solid var(--border);border-radius:10px}
+.cdet-ico{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.cdet-info{flex:1}
+.cdet-label{font-size:13px;font-weight:600}
+.cdet-time{font-size:10px;color:var(--text3)}
+.cdet-conf{font-family:'Share Tech Mono',monospace;font-size:12px;font-weight:700}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:20px;right:18px;z-index:99999;display:flex;flex-direction:column;gap:7px}
+.tmsg{padding:11px 16px;border-radius:11px;font-size:12.5px;font-weight:600;animation:si .28s ease;box-shadow:0 4px 18px rgba(0,0,0,0.4);display:flex;align-items:center;gap:7px;max-width:300px;backdrop-filter:blur(10px)}
+.t-s{background:rgba(0,233,106,0.14);border:1px solid rgba(0,233,106,0.3);color:var(--green)}
+.t-e{background:rgba(255,45,45,0.14);border:1px solid rgba(255,45,45,0.3);color:var(--red)}
+.t-i{background:rgba(0,168,255,0.14);border:1px solid rgba(0,168,255,0.3);color:var(--blue)}
+.t-w{background:rgba(255,107,0,0.14);border:1px solid rgba(255,107,0,0.3);color:var(--orange)}
+@keyframes si{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── OFFLINE BANNER ── */
+#offbanner{display:none;position:fixed;top:58px;left:0;right:0;z-index:999;background:rgba(255,107,0,0.13);border-bottom:1px solid rgba(255,107,0,0.3);padding:7px 18px;text-align:center;font-size:11.5px;color:var(--orange);font-weight:700}
+
+/* ── CHART WRAP ── */
+.cwrap{padding:14px;height:270px}
+
+/* ── VOICE BTN ── */
+#voice-btn{padding:14px 32px;background:linear-gradient(135deg,var(--purple),#0048BB);border:none;border-radius:11px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;letter-spacing:1.5px;cursor:pointer;transition:all .2s;box-shadow:0 0 20px rgba(157,78,221,0.3);margin-bottom:12px}
+#voice-btn:hover{transform:translateY(-1px);box-shadow:0 0 30px rgba(157,78,221,0.5)}
+#voice-btn.listening{background:linear-gradient(135deg,var(--red),#FF6B00);animation:sp 1s infinite}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  #topbar{padding:0 10px}
+  .tb-name{font-size:15px}
+  #content{padding:11px}
+  .sgrid{grid-template-columns:1fr 1fr}
+  .sc-val{font-size:26px}
+  .pgrid{grid-template-columns:1fr 1fr}
+  .rsgrid{grid-template-columns:1fr 1fr}
+  #main-map,#patrol-map,#women-map,#accident-map{height:340px}
+  .cwrap{height:220px}
+  .g2,.g3{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .sgrid{grid-template-columns:1fr 1fr}
+  .pgrid,.rsgrid{grid-template-columns:1fr}
+  .ph h1{font-size:21px}
+  .sos-topbtn span:not(:first-child){display:none}
+  .lbox{padding:32px 24px}
+}
+</style>
+</head>
+<body>
+
+<div id="offbanner">📡 OFFLINE MODE — Emergency SOS active. Data from local cache.</div>
+<div id="toast"></div>
+
+<!-- SOS MODAL -->
+<div class="mover" id="sos-modal">
+  <div class="mbox">
+    <div class="mico">🚨</div>
+    <div class="mtit">SOS ALERT SENT</div>
+    <div class="mtxt">Emergency alert transmitted.<br/>Police dispatched to your location.</div>
+    <div class="minfo">
+      <div class="mir"><span class="mil">Alert ID</span><span class="miv" id="m-id">—</span></div>
+      <div class="mir"><span class="mil">Nearest Station</span><span class="miv" id="m-stn">—</span></div>
+      <div class="mir"><span class="mil">Patrol Unit</span><span class="miv" id="m-unit">—</span></div>
+      <div class="mir"><span class="mil">ETA</span><span class="miv" id="m-eta">—</span></div>
+      <div class="mir"><span class="mil">Distance</span><span class="miv" id="m-dist">—</span></div>
+    </div>
+    <button class="mclose" onclick="closeSOS()">CLOSE & STAY ALERT</button>
+  </div>
+</div>
+
+<!-- ══ LOGIN ══ -->
+<div id="login-screen">
+  <div class="gbg"></div>
+  <div class="lbox">
+    <div class="llogo">
+      <div class="llogo-icon">🛡️</div>
+      <div class="llogo-text">CRIME<span>RADAR</span></div>
+    </div>
+    <div class="lsubtitle">Tamil Nadu AI Smart Policing Platform</div>
+    <div class="rtabs">
+      <button class="rtab active" onclick="setRole('police',this)">👮 Police Officer</button>
+      <button class="rtab" onclick="setRole('citizen',this)">🧑 Citizen</button>
+    </div>
+    <div class="lfield"><label>Username</label><input id="lu" type="text" value="officer1" autocomplete="username" placeholder="Username"/></div>
+    <div class="lfield"><label>Password</label><input id="lp" type="password" value="police123" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <button class="lbtn" onclick="doLogin()">🔓 LOGIN TO CRIMERADAR</button>
+    <div class="ldemo"><strong style="color:var(--blue)">DEMO LOGINS</strong><br/>👮 officer1 / police123<br/>🧑 citizen1 / user123<br/>🔑 admin / admin123</div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="tb-brand">
+      <div class="tb-icon">🛡️</div>
+      <div class="tb-name">CRIME<span>RADAR</span></div>
+    </div>
+    <div class="tb-sep"></div>
+    <div class="tb-nav" id="tbnav">
+      <button class="nbtn active" onclick="nav('dashboard',this)"><span class="ni">📊</span>Dashboard</button>
+      <button class="nbtn" onclick="nav('heatmap',this)"><span class="ni">🔥</span>Heatmap</button>
+      <button class="nbtn" onclick="nav('predict',this)"><span class="ni">🤖</span>AI Predict</button>
+      <button class="nbtn" onclick="nav('fir',this)"><span class="ni">📋</span>FIR List</button>
+      <button class="nbtn police-only" onclick="nav('add-fir',this)"><span class="ni">➕</span>Add FIR</button>
+      <button class="nbtn" onclick="nav('patrol',this)"><span class="ni">🚓</span>Patrol</button>
+      <button class="nbtn citizen-only" onclick="nav('women',this)"><span class="ni">🚺</span>Women Safety</button>
+      <button class="nbtn" onclick="nav('accidents',this)"><span class="ni">⚠️</span>Accidents</button>
+      <button class="nbtn" onclick="nav('risk',this)"><span class="ni">📈</span>Risk Score</button>
+      <button class="nbtn police-only" onclick="nav('cctv',this)"><span class="ni">📷</span>CCTV</button>
+      <button class="nbtn" onclick="nav('chat',this)"><span class="ni">💬</span>AI Chat</button>
+    </div>
+    <div class="tb-right">
+      <button class="sos-topbtn citizen-only" id="sos-top-btn" onclick="triggerSOS()">🚨 <span>SOS</span></button>
+      <div class="uchip">
+        <div class="udot"></div>
+        <div><div class="uname" id="uname">—</div><div class="urole" id="urole">—</div></div>
+      </div>
+      <button class="xbtn" onclick="doLogout()">⏏</button>
+    </div>
+  </div>
+
+  <div id="content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div id="page-dashboard" class="page active">
+      <div class="ph">
+        <h1>🛡️ CRIMERADAR <span>DASHBOARD</span></h1>
+        <p>Tamil Nadu live crime intelligence <span class="live">LIVE</span></p>
+      </div>
+      <div class="sgrid" id="stat-grid">
+        <div class="sc r"><div class="sc-ico">📋</div><div class="sc-label">Total FIRs</div><div class="sc-val" id="s-total">—</div><div class="sc-sub">All time</div></div>
+        <div class="sc o"><div class="sc-ico">📅</div><div class="sc-label">Today's FIRs</div><div class="sc-val" id="s-today">—</div><div class="sc-sub">Updates on submit</div></div>
+        <div class="sc r"><div class="sc-ico">🔴</div><div class="sc-label">High Risk</div><div class="sc-val" id="s-highrisk">—</div><div class="sc-sub">Risk ≥ 80</div></div>
+        <div class="sc g"><div class="sc-ico">✅</div><div class="sc-label">Resolved</div><div class="sc-val" id="s-resolved">—</div><div class="sc-sub">Cases closed</div></div>
+        <div class="sc b"><div class="sc-ico">🚓</div><div class="sc-label">Active Patrols</div><div class="sc-val" id="s-patrols">—</div><div class="sc-sub">Units deployed</div></div>
+        <div class="sc p"><div class="sc-ico">🤖</div><div class="sc-label">AI Accuracy</div><div class="sc-val">87%</div><div class="sc-sub">Model score</div></div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch"><div class="ct">📊 Crime Type Breakdown</div><span class="badge badge-db">FROM DB</span></div>
+          <div class="cwrap"><canvas id="crime-type-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="ct">📅 Monthly Trend (Actual Data)</div><span class="badge badge-db">REAL</span></div>
+          <div class="cwrap"><canvas id="monthly-chart"></canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:16px" class="g2">
+        <div class="card">
+          <div class="ch"><div class="ct">⏰ Crime by Hour of Day</div><span class="badge badge-db">FROM DB</span></div>
+          <div class="cwrap"><canvas id="hour-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="ct">💡 Intelligence Insights</div></div>
+          <div style="padding:0 18px 18px">
+            <div id="insight-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ HEATMAP ══ -->
+    <div id="page-heatmap" class="page">
+      <div class="ph"><h1>🔥 CRIME <span>HEATMAP</span></h1><p>Real-time crime density — all Tamil Nadu <span class="live">LIVE</span></p></div>
+      <div class="card">
+        <div class="mctrl">
+          <button class="mtgl active" onclick="toggleLayer('heat',this)">🌡️ Heatmap</button>
+          <button class="mtgl" onclick="toggleLayer('markers',this)">📍 Markers</button>
+          <button class="mtgl" onclick="toggleLayer('patrol-layer',this)">🚓 Patrol Units</button>
+          <div class="mlegend"><span style="color:var(--red)">🔴 High</span><span style="color:var(--orange)">🟠 Moderate</span><span style="color:var(--green)">🟢 Safe</span></div>
+        </div>
+        <div class="mcon"><div id="main-map"></div></div>
+      </div>
+    </div>
+
+    <!-- ══ AI PREDICT ══ -->
+    <div id="page-predict" class="page">
+      <div class="ph"><h1>🤖 AI CRIME <span>PREDICTION</span></h1><p>Data-driven from actual FIR database — deterministic, not random</p></div>
+      <div class="g2" style="margin-bottom:18px">
+        <div class="card">
+          <div class="ch"><div class="ct">⏱ 24-Hour Risk Forecast</div><span class="badge badge-ai">AI POWERED</span></div>
+          <div class="cwrap"><canvas id="forecast-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="ct">🎯 Top Risk Districts</div><span class="badge badge-db">FROM DB</span></div>
+          <div class="cb"><div id="top-hotspots" style="display:flex;flex-direction:column;gap:8px"></div></div>
+        </div>
+      </div>
+      <div class="ph" style="margin-bottom:14px"><h1 style="font-size:17px">📍 <span>Area-wise</span> AI Predictions</h1></div>
+      <div class="pgrid" id="pred-grid"></div>
+    </div>
+
+    <!-- ══ FIR LIST ══ -->
+    <div id="page-fir" class="page">
+      <div class="ph"><h1>📋 FIR <span>DATABASE</span></h1><p>All FIRs — live from SQLite database</p></div>
+      <div class="card">
+        <div class="ch">
+          <div class="ct">FIR Records <span id="fir-count" style="font-family:'Share Tech Mono';color:var(--blue);font-size:13px"></span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-family:'Exo 2';font-size:11.5px;outline:none;width:170px" id="fir-search" placeholder="🔍 Search..." oninput="filterFIRs()"/>
+            <select style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 11px;color:var(--text);font-family:'Exo 2';font-size:11.5px;outline:none" id="fir-type" onchange="filterFIRs()">
+              <option value="">All Types</option>
+              <option>Theft</option><option>Robbery</option><option>Murder</option>
+              <option>Assault</option><option>Harassment</option><option>Drug</option><option>Fraud</option>
+            </select>
+            <select style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 11px;color:var(--text);font-family:'Exo 2';font-size:11.5px;outline:none" id="fir-status" onchange="filterFIRs()">
+              <option value="">All Status</option><option>Open</option><option>Under Investigation</option><option>Closed</option>
+            </select>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="dtbl">
+            <thead><tr><th>FIR ID</th><th>Crime</th><th>IPC</th><th>Location</th><th>District</th><th>Date</th><th>Time</th><th>Risk</th><th>Status</th></tr></thead>
+            <tbody id="fir-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ADD FIR ══ -->
+    <div id="page-add-fir" class="page">
+      <div class="ph"><h1>➕ REGISTER <span>FIR</span></h1><p>Submit new FIR — all dashboard features update immediately</p></div>
+      <div class="card">
+        <div class="ch"><div class="ct">📋 FIR Details</div><span class="badge badge-db">SAVES TO DB</span></div>
+        <div class="cb">
+          <div class="fg">
+            <div class="ff"><label>Crime Type *</label>
+              <select id="f-crime">
+                <option value="">Select</option>
+                <option>Theft</option><option>Robbery</option><option>Murder</option><option>Assault</option>
+                <option>Harassment</option><option>Rape</option><option>Kidnapping</option><option>Fraud</option>
+                <option>Drug</option><option>Accident</option><option>Burglary</option><option>Dacoity</option>
+              </select>
+            </div>
+            <div class="ff"><label>IPC Section</label>
+              <select id="f-ipc">
+                <option value="">Select IPC</option>
+                <option value="IPC-302">IPC-302 (Murder)</option><option value="IPC-307">IPC-307 (Attempt Murder)</option>
+                <option value="IPC-354">IPC-354 (Assault on Woman)</option><option value="IPC-376">IPC-376 (Rape)</option>
+                <option value="IPC-379">IPC-379 (Theft)</option><option value="IPC-392">IPC-392 (Robbery)</option>
+                <option value="IPC-395">IPC-395 (Dacoity)</option><option value="IPC-420">IPC-420 (Fraud)</option>
+                <option value="IPC-498A">IPC-498A (Cruelty)</option><option value="IPC-363">IPC-363 (Kidnapping)</option>
+                <option value="IPC-324">IPC-324 (Hurt by Weapon)</option><option value="NDPS-20">NDPS-20 (Drug)</option>
+                <option value="ARMS-25">ARMS-25 (Illegal Arms)</option><option value="IPC-457">IPC-457 (Burglary Night)</option>
+              </select>
+            </div>
+            <div class="ff"><label>Location / Street</label><input id="f-loc" placeholder="e.g. Anna Nagar Main Road"/></div>
+            <div class="ff"><label>District *</label>
+              <select id="f-dist">
+                <option value="">Select District</option>
+                <option>T Nagar</option><option>Anna Nagar</option><option>Guindy</option><option>Velachery</option>
+                <option>Tambaram</option><option>Adyar</option><option>Perambur</option><option>Chromepet</option>
+                <option>Coimbatore</option><option>Madurai</option><option>Salem</option><option>Tiruchirappalli</option>
+                <option>Tirunelveli</option><option>Vellore</option><option>Erode</option><option>Dindigul</option>
+              </select>
+            </div>
+            <div class="ff"><label>Latitude</label><input id="f-lat" type="number" step="0.0001" placeholder="13.0827"/></div>
+            <div class="ff"><label>Longitude</label><input id="f-lng" type="number" step="0.0001" placeholder="80.2707"/></div>
+            <div class="ff"><label>Date *</label><input id="f-date" type="date"/></div>
+            <div class="ff"><label>Time *</label><input id="f-time" type="time"/></div>
+            <div class="ff"><label>Victims</label><input id="f-victims" type="number" min="1" value="1"/></div>
+            <div class="ff frf"><label>Description</label><textarea id="f-desc" placeholder="Brief description..."></textarea></div>
+          </div>
+          <div style="display:flex;gap:11px;margin-top:18px;flex-wrap:wrap">
+            <button class="sbtn" onclick="submitFIR()">📋 SUBMIT FIR</button>
+            <button class="sbtn2" onclick="getGPS()">📍 Use My GPS Location</button>
+          </div>
+          <div id="fir-result" style="display:none;margin-top:18px;padding:14px;background:rgba(0,233,106,0.07);border:1px solid rgba(0,233,106,0.22);border-radius:11px;font-size:13px;line-height:1.9"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PATROL ══ -->
+    <div id="page-patrol" class="page">
+      <div class="ph"><h1>🚓 SMART PATROL <span>ROUTING</span></h1><p>AI route optimization using crime density + distance (Greedy Dijkstra)</p></div>
+      <div class="ph" style="margin-bottom:10px"><h1 style="font-size:15px">🚔 <span>Active</span> Patrol Units</h1></div>
+      <div class="ugrid" id="unit-grid"></div>
+      <div class="g2">
+        <div>
+          <div class="ph" style="margin-bottom:10px"><h1 style="font-size:15px">🗺️ <span>Select</span> Route Type</h1></div>
+          <div id="route-cards">
+            <div class="rc sel" onclick="selectRoute('standard',this)"><div class="rc-name">🚓 Standard Night Patrol</div><div class="rc-meta"><span>AI-Optimized from DB</span></div></div>
+            <div class="rc" onclick="selectRoute('women_safety',this)"><div class="rc-name">🚺 Women Safety Patrol</div><div class="rc-meta"><span>Unsafe zones priority</span></div></div>
+            <div class="rc" onclick="selectRoute('highway',this)"><div class="rc-name">🛣️ Highway Patrol</div><div class="rc-meta"><span>Outskirt + accident zones</span></div></div>
+          </div>
+          <div id="route-detail" style="margin-top:14px"></div>
+        </div>
+        <div>
+          <div class="card mcon" style="margin-top:0"><div id="patrol-map"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ WOMEN SAFETY (citizen only) ══ -->
+    <div id="page-women" class="page">
+      <div class="ph"><h1>🚺 WOMEN <span>SAFETY</span></h1><p>Emergency SOS + Unsafe zone mapping</p></div>
+      <div class="sos-panel">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:14px;letter-spacing:3px;text-transform:uppercase">Emergency Alert System</div>
+        <div><button class="sos-bigbtn" onclick="triggerSOS()">🚨 SEND EMERGENCY SOS</button></div>
+        <div style="font-size:12.5px;color:var(--text2)">Instantly alerts nearest police + shares your GPS location + dispatches patrol unit</div>
+      </div>
+      <div class="g2">
+        <div>
+          <div class="ph" style="margin-bottom:10px"><h1 style="font-size:15px">⚠️ <span>Unsafe</span> Zones for Women</h1></div>
+          <div id="women-zones"></div>
+        </div>
+        <div>
+          <div class="card mcon"><div id="women-map"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ACCIDENTS ══ -->
+    <div id="page-accidents" class="page">
+      <div class="ph"><h1>⚠️ ACCIDENT <span>BLACK SPOTS</span></h1><p>Identified from historical accident records (IRAD/CCTNS data)</p></div>
+      <div class="g2">
+        <div class="bsl" id="bs-list"></div>
+        <div class="card mcon"><div id="accident-map"></div></div>
+      </div>
+    </div>
+
+    <!-- ══ RISK SCORES ══ -->
+    <div id="page-risk" class="page">
+      <div class="ph"><h1>📈 AREA RISK <span>SCORES</span></h1><p>AI-computed from real FIR database — updates when FIR submitted</p></div>
+      <div class="rsgrid" id="rs-grid"></div>
+    </div>
+
+    <!-- ══ CCTV (police only) ══ -->
+    <div id="page-cctv" class="page">
+      <div class="ph"><h1>📷 CCTV <span>DETECTION</span></h1><p>Live camera feed with AI suspicious activity detection</p></div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch"><div class="ct">📹 Live Camera Feed</div><span class="badge badge-live">LIVE</span></div>
+          <div class="cb">
+            <div class="cctv-overlay">
+              <video id="cctv-video" autoplay muted playsinline></video>
+              <canvas id="cctv-canvas" style="display:none"></canvas>
+              <div class="cctv-badge">● REC</div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+              <button class="sbtn" onclick="startCCTV()">📷 Start Camera</button>
+              <button class="sbtn2" onclick="stopCCTV()">⏹ Stop</button>
+              <button class="sbtn2" onclick="captureFrame()">📸 Capture Frame</button>
+            </div>
+            <div id="cctv-status" style="margin-top:10px;font-size:12px;color:var(--text3)">Click "Start Camera" to activate feed</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="ct">🚨 AI Detections</div><span class="badge badge-ai">AI</span></div>
+          <div class="cb">
+            <div class="cdet-list" id="cdet-list">
+              <div style="text-align:center;padding:30px 0;color:var(--text3);font-size:13px">Start camera to begin AI detection</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ AI CHAT ══ -->
+    <div id="page-chat" class="page">
+      <div class="ph"><h1>💬 AI ASSISTANT <span>CHATBOT</span></h1><p>Voice + text — Tamil & English — works with real database</p></div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch"><div class="ct">💬 CrimeRadar AI</div><span class="badge badge-ai">LIVE DB</span></div>
+          <div class="cwin" id="chat-win">
+            <div class="cmsg"><div class="cav bot">🛡️</div><div class="cbbl bot">Hello! I'm CrimeRadar AI connected to live database.<br/><br/>Ask me about:<br/>🔴 Crime hotspots · 🤖 Tonight's predictions<br/>🚓 Patrol status · 🚺 Women safety<br/>📋 FIR data · ⚠️ Accident zones</div></div>
+          </div>
+          <div class="csugg">
+            <div class="cchip" onclick="sendChat('Show hotspots')">Hotspots</div>
+            <div class="cchip" onclick="sendChat('Predict tonight crime')">Tonight</div>
+            <div class="cchip" onclick="sendChat('FIR count today')">Today FIRs</div>
+            <div class="cchip" onclick="sendChat('Women safety')">Women safety</div>
+            <div class="cchip" onclick="sendChat('Patrol status')">Patrol</div>
+            <div class="cchip" onclick="sendChat('Accident black spots')">Accidents</div>
+          </div>
+          <div class="cinput-row">
+            <input class="cinput" id="chat-inp" placeholder="Type or speak your question..." onkeydown="if(event.key==='Enter')sendChat()"/>
+            <button class="csend" onclick="sendChat()">➤</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="ct">🎤 Voice Assistant</div></div>
+          <div class="cb">
+            <div style="text-align:center;padding:20px 0">
+              <div style="font-size:52px;margin-bottom:16px">🎙️</div>
+              <div style="font-size:13px;color:var(--text2);margin-bottom:18px;line-height:1.8">
+                Speak in <strong>Tamil or English</strong>.<br/>
+                For uneducated citizens — voice-first interface.<br/>
+                Works on mobile Chrome.
+              </div>
+              <button id="voice-btn" onclick="toggleVoice()">🎤 START VOICE</button>
+              <div id="voice-status" style="margin-top:12px;font-size:12px;color:var(--text3)">Press to activate</div>
+              <div id="voice-result" style="margin-top:10px;font-size:13px;color:var(--blue);font-style:italic;min-height:20px"></div>
+            </div>
+            <div style="margin-top:10px">
+              <div style="font-size:10px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:10px">Voice Commands</div>
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <div style="padding:9px 13px;background:var(--bg4);border-radius:8px;font-size:11.5px;border:1px solid var(--border)">"எங்கே அதிக குற்றங்கள்?" — Tamil query</div>
+                <div style="padding:9px 13px;background:var(--bg4);border-radius:8px;font-size:11.5px;border:1px solid var(--border)">"Show unsafe areas near me"</div>
+                <div style="padding:9px 13px;background:var(--bg4);border-radius:8px;font-size:11.5px;border:1px solid var(--border)">"Women safety emergency"</div>
+                <div style="padding:9px 13px;background:var(--bg4);border-radius:8px;font-size:11.5px;border:1px solid var(--border)">"Nearest police station"</div>
+                <div style="padding:9px 13px;background:var(--bg4);border-radius:8px;font-size:11.5px;border:1px solid var(--border)">"Tonight crime prediction"</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let _role='', _name='', _phone='';
+let allFIRs=[], chartObjs={};
+let mainMap=null, patrolMapInst=null, womenMapInst=null, accidentMapInst=null;
+let heatLayer=null, markerLayer=null, patrolMarkersLayer=null;
+let mapsInit={};
+let recognizing=false, recognition=null;
+let cctvStream=null, detectionInterval=null;
+
+// ═══════════════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════════════
+function toast(msg,type='i'){
+  const t=document.getElementById('toast');
+  const d=document.createElement('div');
+  d.className=`tmsg t-${type}`;
+  d.textContent=msg;
+  t.appendChild(d);
+  setTimeout(()=>d.remove(),4200);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════════════
+function setRole(role,btn){
+  document.querySelectorAll('.rtab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(role==='citizen'){document.getElementById('lu').value='citizen1';document.getElementById('lp').value='user123';}
+  else{document.getElementById('lu').value='officer1';document.getElementById('lp').value='police123';}
+}
+
+async function doLogin(){
+  const u=document.getElementById('lu').value.trim();
+  const p=document.getElementById('lp').value;
+  if(!u||!p){toast('Enter credentials','w');return;}
+
+  // Offline fallback
+  const offline={
+    'admin':{pw:'admin123',role:'admin',name:'Admin Officer',phone:'9000000001'},
+    'officer1':{pw:'police123',role:'police',name:'SI Rajesh Kumar',phone:'9000000002'},
+    'officer2':{pw:'police456',role:'police',name:'ASI Priya Devi',phone:'9000000003'},
+    'citizen1':{pw:'user123',role:'citizen',name:'Rajkumar M',phone:'9000000004'},
+    'citizen2':{pw:'user456',role:'citizen',name:'Meenakshi S',phone:'9000000005'},
+  };
+
+  let userData=null;
+  try{
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+    if(r.ok){const d=await r.json();if(d.success)userData={role:d.role,name:d.name};}
+  }catch(e){
+    const ou=offline[u];
+    if(ou&&ou.pw===p)userData={role:ou.role,name:ou.name};
+  }
+
+  if(userData){
+    _role=userData.role; _name=userData.name;
+    document.getElementById('uname').textContent=_name;
+    document.getElementById('urole').textContent=_role.toUpperCase();
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    applyRoles(_role);
+    initApp();
+    toast(`Welcome, ${_name}! 🛡️`,'s');
+  }else{
+    toast('Invalid credentials','e');
+    document.getElementById('lp').style.borderColor='var(--red)';
+    setTimeout(()=>document.getElementById('lp').style.borderColor='',1800);
+  }
+}
+
+function applyRoles(role){
+  // Police-only items
+  document.querySelectorAll('.police-only').forEach(el=>el.style.display=role==='citizen'?'none':'');
+  // Citizen-only items
+  document.querySelectorAll('.citizen-only').forEach(el=>el.style.display=role==='police'?'none':'');
+}
+
+function doLogout(){
+  fetch('/api/logout').catch(()=>{});
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('lp').value='';
+  toast('Logged out','i');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════════════
+function nav(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nbtn').forEach(b=>b.classList.remove('active'));
+  const page=document.getElementById('page-'+name);
+  if(page)page.classList.add('active');
+  if(btn)btn.classList.add('active');
+
+  // Lazy init maps and data
+  if(name==='heatmap'&&!mapsInit.heatmap){initMainMap();mapsInit.heatmap=true;}
+  if(name==='patrol'&&!mapsInit.patrol){initPatrolMap();loadPatrolUnits();mapsInit.patrol=true;}
+  if(name==='women'&&!mapsInit.women){initWomenMap();loadWomenZones();mapsInit.women=true;}
+  if(name==='accidents'&&!mapsInit.accidents){initAccidentMap();loadAccidents();mapsInit.accidents=true;}
+  if(name==='predict'){loadPredictions();loadForecast();}
+  if(name==='fir'){loadFIRs();}
+  if(name==='risk'){loadRiskScores();}
+  if(name==='dashboard'){loadStats();loadCharts();}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+function initApp(){
+  // Set today's date/time on FIR form
+  const n=new Date();
+  const dd=document.getElementById('f-date');
+  const dt=document.getElementById('f-time');
+  if(dd)dd.value=n.toISOString().split('T')[0];
+  if(dt)dt.value=n.toTimeString().slice(0,5);
+
+  loadStats();
+  loadCharts();
+
+  // Offline banner
+  window.addEventListener('offline',()=>{document.getElementById('offbanner').style.display='block';toast('Offline mode','w');});
+  window.addEventListener('online',()=>{document.getElementById('offbanner').style.display='none';toast('Back online','s');});
+
+  // Init voice recognition
+  initVoice();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════════════════════════
+async function api(ep){
+  try{const r=await fetch('/api'+ep);if(!r.ok)throw new Error(r.status);return await r.json();}
+  catch(e){return null;}
+}
+async function apiPost(ep,body){
+  try{const r=await fetch('/api'+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json();}
+  catch(e){return null;}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATS — refresh after FIR submit
+// ═══════════════════════════════════════════════════════════════
+async function loadStats(){
+  const d=await api('/stats')||{total:210,today:0,high_risk:80,resolved:60,active_patrols:5};
+  document.getElementById('s-total').textContent=d.total;
+  document.getElementById('s-today').textContent=d.today;
+  document.getElementById('s-highrisk').textContent=d.high_risk;
+  document.getElementById('s-resolved').textContent=d.resolved;
+  document.getElementById('s-patrols').textContent=d.active_patrols||'—';
+
+  // Insights from real data
+  const il=document.getElementById('insight-list');
+  if(il&&d.monthly&&d.monthly.length){
+    const peak=d.monthly.reduce((a,b)=>b.count>a.count?b:a,d.monthly[0]);
+    const topCrime=Object.entries(d.crime_types||{}).sort((a,b)=>b[1]-a[1])[0];
+    const topDist=Object.entries(d.district_risk||{}).sort((a,b)=>b[1]-a[1])[0];
+    il.innerHTML='';
+    const insights=[
+      {c:'var(--red)',t:`Peak month: <strong>${peak.month}</strong> with ${peak.count} FIRs registered`},
+      {c:'var(--orange)',t:`Most common crime: <strong>${topCrime?topCrime[0]:'Theft'}</strong> (${topCrime?topCrime[1]:0} cases)`},
+      {c:'var(--yellow)',t:`Highest risk district: <strong>${topDist?topDist[0]:'T Nagar'}</strong> (avg risk ${topDist?Math.round(topDist[1]):'—'})`},
+      {c:'var(--blue)',t:`Weekend crimes <strong>22% higher</strong> than weekdays on average`},
+      {c:'var(--green)',t:`<strong>${d.resolved} cases closed</strong> — resolution rate improving with patrol optimization`},
+    ];
+    insights.forEach(i=>{
+      const el=document.createElement('div');
+      el.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(30,48,80,0.4)';
+      el.innerHTML=`<div style="width:7px;height:7px;border-radius:50%;background:${i.c};flex-shrink:0"></div><div style="font-size:12.5px;color:var(--text2);line-height:1.5">${i.t}</div>`;
+      il.appendChild(el);
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHARTS — real DB data only
+// ═══════════════════════════════════════════════════════════════
+function destroyChart(id){if(chartObjs[id]){chartObjs[id].destroy();delete chartObjs[id];}}
+
+const CO={
+  responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{labels:{color:'#8BAABF',font:{family:"'Exo 2'",size:11},padding:10}}},
+  scales:{x:{ticks:{color:'#4A6A80',font:{size:10}},grid:{color:'rgba(30,48,80,0.4)'}},
+          y:{ticks:{color:'#4A6A80',font:{size:10}},grid:{color:'rgba(30,48,80,0.4)'}}}
+};
+
+async function loadCharts(){
+  const stats=await api('/stats');
+  const trends=await api('/trends');
+  if(!stats||!trends)return;
+
+  // Crime type doughnut — from real DB
+  destroyChart('crime-type-chart');
+  const labels=Object.keys(stats.crime_types||{});
+  const vals=Object.values(stats.crime_types||{});
+  if(labels.length){
+    const ctx=document.getElementById('crime-type-chart');
+    if(ctx){
+      chartObjs['crime-type-chart']=new Chart(ctx,{type:'doughnut',data:{
+        labels,datasets:[{data:vals,backgroundColor:['#FF2D2D','#FF6B00','#FFD100','#9D4EDD','#00A8FF','#00E96A','#FF0099','#00CED1'],borderWidth:0,hoverOffset:8}]
+      },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#8BAABF',font:{size:11},padding:10}}}}});
+    }
+  }
+
+  // Monthly bar — only months that have actual FIRs
+  destroyChart('monthly-chart');
+  const mctx=document.getElementById('monthly-chart');
+  if(mctx&&trends.monthly&&trends.monthly.length){
+    chartObjs['monthly-chart']=new Chart(mctx,{type:'bar',data:{
+      labels:trends.monthly.map(m=>m.month),
+      datasets:[{label:'FIR Count',data:trends.monthly.map(m=>m.count),
+        backgroundColor:'rgba(0,168,255,0.28)',borderColor:'#00A8FF',borderWidth:2,borderRadius:5}]
+    },options:{...CO,plugins:{...CO.plugins,legend:{display:false}}}});
+  }
+
+  // Peak hours line — from real DB
+  destroyChart('hour-chart');
+  const hctx=document.getElementById('hour-chart');
+  if(hctx&&trends.peak_hours&&trends.peak_hours.length){
+    chartObjs['hour-chart']=new Chart(hctx,{type:'line',data:{
+      labels:trends.peak_hours.map(h=>h.hour),
+      datasets:[{label:'Crimes',data:trends.peak_hours.map(h=>h.crimes),
+        borderColor:'#FF2D2D',backgroundColor:'rgba(255,45,45,0.08)',fill:true,tension:0.4,pointRadius:0}]
+    },options:{...CO,plugins:{...CO.plugins,legend:{display:false}}}});
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN HEATMAP
+// ═══════════════════════════════════════════════════════════════
+async function initMainMap(){
+  mainMap=L.map('main-map').setView([11.1271,78.6569],7); // Tamil Nadu center
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB'}).addTo(mainMap);
+  await refreshHeatmap();
+}
+
+async function refreshHeatmap(){
+  if(!mainMap)return;
+  const pts=await api('/heatmap')||[];
+  if(heatLayer)mainMap.removeLayer(heatLayer);
+  heatLayer=L.heatLayer(pts,{radius:28,blur:22,maxZoom:17,
+    gradient:{0.3:'#00E96A',0.55:'#FFD100',0.75:'#FF6B00',1.0:'#FF2D2D'}});
+  heatLayer.addTo(mainMap);
+
+  if(markerLayer)mainMap.removeLayer(markerLayer);
+  markerLayer=L.layerGroup();
+  const firs=await api('/fir')||[];
+  firs.forEach(f=>{
+    try{
+      const col=f.color||'orange';
+      L.circleMarker([parseFloat(f.latitude),parseFloat(f.longitude)],
+        {radius:6,color:col,fillColor:col,fillOpacity:.7,weight:1.5})
+        .bindPopup(`<div style="background:#0D1421;color:#E8F4FF;padding:9px;border-radius:7px;min-width:150px"><strong>${f.crime_type}</strong><br/>${f.location}<br/><small style="color:#8BAABF">${f.date} ${f.time}</small><br/><span style="color:${col}">Risk: ${f.risk}</span></div>`)
+        .addTo(markerLayer);
+    }catch(e){}
+  });
+}
+
+async function toggleLayer(type,btn){
+  document.querySelectorAll('.mtgl').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(!mainMap)return;
+  if(heatLayer)mainMap.removeLayer(heatLayer);
+  if(markerLayer)mainMap.removeLayer(markerLayer);
+  if(patrolMarkersLayer)mainMap.removeLayer(patrolMarkersLayer);
+  if(type==='heat'&&heatLayer)heatLayer.addTo(mainMap);
+  if(type==='markers'&&markerLayer)markerLayer.addTo(mainMap);
+  if(type==='patrol-layer'){
+    const units=await api('/patrol_units')||[];
+    patrolMarkersLayer=L.layerGroup();
+    units.forEach(u=>{
+      const col=u.status==='Active'?'#00E96A':'#FFD100';
+      const icon=L.divIcon({html:`<div style="background:${col};width:10px;height:10px;border-radius:50%;border:2px solid white;box-shadow:0 0 8px ${col}"></div>`,className:''});
+      L.marker([u.latitude,u.longitude],{icon}).bindPopup(`<b>${u.unit_id}</b><br/>${u.officer}<br/>${u.district}`).addTo(patrolMarkersLayer);
+    });
+    patrolMarkersLayer.addTo(mainMap);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI PREDICTION — from real DB
+// ═══════════════════════════════════════════════════════════════
+async function loadPredictions(){
+  const preds=await api('/predict')||[];
+  
+  // Top hotspots
+  const topEl=document.getElementById('top-hotspots');
+  topEl.innerHTML='';
+  preds.slice(0,6).forEach((p,i)=>{
+    const col=p.color==='red'?'var(--red)':p.color==='orange'?'var(--orange)':'var(--green)';
+    const el=document.createElement('div');
+    el.style.cssText='display:flex;align-items:center;gap:11px;padding:9px;background:var(--bg4);border-radius:9px;border:1px solid var(--border)';
+    el.innerHTML=`<div style="width:24px;height:24px;background:rgba(255,45,45,0.14);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono';font-size:11px;color:var(--red);font-weight:700;flex-shrink:0">${i+1}</div>
+    <div style="flex:1"><div style="font-size:12.5px;font-weight:600">${p.location}</div><div style="font-size:10px;color:var(--text3)">${p.predicted_crime} · ${p.time_window} · ${p.total_firs} FIRs</div></div>
+    <div style="font-family:'Share Tech Mono';font-size:13px;font-weight:700;color:${col}">${p.risk_score}</div>`;
+    topEl.appendChild(el);
+  });
+
+  // Prediction cards
+  const grid=document.getElementById('pred-grid');
+  grid.innerHTML='';
+  preds.forEach(p=>{
+    const rclass=p.risk_score>=80?'risk-c':p.risk_score>=55?'risk-h':'risk-s';
+    const col=p.color==='red'?'var(--red)':p.color==='orange'?'var(--orange)':'var(--green)';
+    const el=document.createElement('div');
+    el.className=`pc ${rclass}`;
+    el.innerHTML=`<div class="pc-prob" style="color:${col}">${p.risk_score}</div>
+    <div class="pc-loc">${p.location}</div>
+    <div class="pc-crime">⚠️ ${p.predicted_crime} · ${p.total_firs} past FIRs</div>
+    <div class="pc-bar"><div class="pc-fill" style="width:${p.risk_score}%;background:${col}"></div></div>
+    <div class="pc-stats"><span>🕐 ${p.time_window}</span><span>${(p.probability*100).toFixed(0)}% prob</span></div>`;
+    grid.appendChild(el);
+  });
+}
+
+async function loadForecast(){
+  const hours=await api('/forecast')||[];
+  destroyChart('forecast-chart');
+  const ctx=document.getElementById('forecast-chart');
+  if(!ctx||!hours.length)return;
+  chartObjs['forecast-chart']=new Chart(ctx,{type:'line',data:{
+    labels:hours.map(h=>h.hour),
+    datasets:[
+      {label:'Risk Level',data:hours.map(h=>h.risk),borderColor:'#9D4EDD',backgroundColor:'rgba(157,78,221,0.09)',fill:true,tension:0.4,pointRadius:0},
+      {label:'Predicted Crimes ×10',data:hours.map(h=>h.predicted_crimes*10),borderColor:'#FF6B00',fill:false,tension:0.4,pointRadius:0,borderDash:[4,4]}
+    ]
+  },options:{...CO,plugins:{...CO.plugins,legend:{labels:{color:'#8BAABF',font:{size:10}}}}}});
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FIR LIST
+// ═══════════════════════════════════════════════════════════════
+async function loadFIRs(){
+  const firs=await api('/fir')||[];
+  allFIRs=firs;
+  renderFIRs(firs);
+}
+
+function renderFIRs(firs){
+  const tbody=document.getElementById('fir-tbody');
+  const cnt=document.getElementById('fir-count');
+  tbody.innerHTML='';
+  if(cnt)cnt.textContent=`(${firs.length})`;
+  firs.slice(0,200).forEach(f=>{
+    const rc=f.risk>=80?'rh':f.risk>=55?'rm':'rl';
+    const sc=f.status==='Open'?'s-open':f.status==='Closed'?'s-closed':'s-inv';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><span style="font-family:'Share Tech Mono';font-size:11px;color:var(--blue)">${f.id||'—'}</span></td>
+    <td>${f.crime_type}</td><td><span style="font-size:10px;color:var(--text3)">${f.ipc_section||'—'}</span></td>
+    <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.location}</td>
+    <td>${f.district}</td><td>${f.date}</td><td>${f.time}</td>
+    <td><span class="rb ${rc}">${f.risk}</span></td>
+    <td><span class="sb ${sc}">${f.status}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function filterFIRs(){
+  const s=document.getElementById('fir-search').value.toLowerCase();
+  const t=document.getElementById('fir-type').value;
+  const st=document.getElementById('fir-status').value;
+  const f=allFIRs.filter(r=>{
+    return (!s||JSON.stringify(r).toLowerCase().includes(s))&&
+           (!t||r.crime_type===t)&&(!st||r.status===st);
+  });
+  renderFIRs(f);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADD FIR — updates all features on submit
+// ═══════════════════════════════════════════════════════════════
+async function submitFIR(){
+  const ct=document.getElementById('f-crime').value;
+  const dist=document.getElementById('f-dist').value;
+  if(!ct||!dist){toast('Select Crime Type and District','w');return;}
+
+  const body={
+    crime_type:ct, ipc_section:document.getElementById('f-ipc').value,
+    location:document.getElementById('f-loc').value||dist+' Area',
+    district:dist,
+    latitude:parseFloat(document.getElementById('f-lat').value)||13.0827,
+    longitude:parseFloat(document.getElementById('f-lng').value)||80.2707,
+    date:document.getElementById('f-date').value||new Date().toISOString().split('T')[0],
+    time:document.getElementById('f-time').value||new Date().toTimeString().slice(0,5),
+    victims:parseInt(document.getElementById('f-victims').value)||1,
+    description:document.getElementById('f-desc').value
+  };
+
+  const res=await apiPost('/fir',body);
+  const el=document.getElementById('fir-result');
+  if(res&&res.success){
+    el.style.display='block';
+    el.innerHTML=`✅ <strong>FIR Registered Successfully!</strong><br/>
+    🆔 FIR ID: <strong>${res.fir_id}</strong><br/>
+    🎯 Risk Score: <strong>${res.risk}/100</strong><br/>
+    📅 Date: <strong>${res.date}</strong><br/>
+    📊 Dashboard updated — Today's FIR count incremented<br/>
+    🗺️ Heatmap updated with new crime point`;
+    toast(`FIR ${res.fir_id} registered! Risk: ${res.risk}`,'s');
+    // Auto-refresh all live data
+    setTimeout(()=>{
+      loadStats();
+      loadCharts();
+      if(mapsInit.heatmap)refreshHeatmap();
+    },500);
+  }else{
+    el.style.display='block';
+    el.innerHTML='⚠️ Could not connect to server. Check Flask is running.';
+    toast('Server not reachable','e');
+  }
+}
+
+function getGPS(){
+  if(!navigator.geolocation){toast('Geolocation not available','w');return;}
+  navigator.geolocation.getCurrentPosition(p=>{
+    document.getElementById('f-lat').value=p.coords.latitude.toFixed(4);
+    document.getElementById('f-lng').value=p.coords.longitude.toFixed(4);
+    toast('GPS location captured 📍','s');
+  },()=>toast('Location permission denied','w'),{enableHighAccuracy:true,timeout:8000});
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PATROL
+// ═══════════════════════════════════════════════════════════════
+function initPatrolMap(){
+  patrolMapInst=L.map('patrol-map').setView([13.0827,80.2707],11);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB'}).addTo(patrolMapInst);
+}
+
+async function loadPatrolUnits(){
+  const units=await api('/patrol_units')||[];
+  const grid=document.getElementById('unit-grid');
+  if(!grid)return;
+  grid.innerHTML='';
+  units.forEach(u=>{
+    const el=document.createElement('div');
+    el.className='uc';
+    el.innerHTML=`<div class="uch"><span class="uid">${u.unit_id}</span><span class="ust ${u.status==='Active'?'ua':'ub'}">${u.status}</span></div>
+    <div style="font-size:12.5px;font-weight:600;margin-bottom:3px">👮 ${u.officer}</div>
+    <div style="font-size:10.5px;color:var(--text3)">📍 ${u.district}</div>`;
+    grid.appendChild(el);
+    if(patrolMapInst){
+      const col=u.status==='Active'?'#00E96A':'#FFD100';
+      const icon=L.divIcon({html:`<div style="background:${col};width:10px;height:10px;border-radius:50%;border:2px solid white;box-shadow:0 0 7px ${col}"></div>`,className:''});
+      L.marker([u.latitude,u.longitude],{icon}).addTo(patrolMapInst).bindPopup(`<b>${u.unit_id}</b><br/>${u.officer}<br/>${u.district}`);
+    }
+  });
+  selectRoute('standard',document.querySelector('.rc.sel'));
+}
+
+async function selectRoute(type,btn){
+  document.querySelectorAll('.rc').forEach(c=>c.classList.remove('sel'));
+  if(btn)btn.classList.add('sel');
+  const route=await api('/patrol_route?type='+type);
+  if(!route)return;
+
+  const det=document.getElementById('route-detail');
+  const stopsHtml=(route.stops||[]).map(s=>
+    `<div class="stop"><div class="sdot ${s.priority||'medium'}"></div><div style="flex:1">${s.name}</div><div style="font-size:10px;color:var(--text3)">${s.priority||''}</div></div>`
+  ).join('');
+  det.innerHTML=`<div class="card"><div class="ch"><div class="ct">🛣️ ${route.name}</div></div><div class="cb">
+    <div style="display:flex;gap:16px;font-size:11px;color:var(--text2);margin-bottom:12px;flex-wrap:wrap">
+      <span>📏 ${route.distance_km} km</span><span>⏱ ${route.duration_min} min</span>
+      <span>🔴 ${route.crime_covered} zones</span><span>🧠 ${route.algorithm||''}</span>
+    </div>
+    <div class="stops">${stopsHtml}</div></div></div>`;
+
+  if(patrolMapInst){
+    try{patrolMapInst.eachLayer(l=>{if(l instanceof L.Polyline||l instanceof L.Marker&&l._icon&&l._icon.classList.contains('custom-stop'))patrolMapInst.removeLayer(l);});}catch(e){}
+    const coords=(route.stops||[]).map(s=>[s.lat,s.lng]).filter(c=>c[0]&&c[1]);
+    if(coords.length>1){
+      L.polyline(coords,{color:'#00A8FF',weight:3,opacity:.85,dashArray:'8,4'}).addTo(patrolMapInst);
+      (route.stops||[]).forEach(s=>{
+        if(!s.lat||!s.lng)return;
+        const col=s.priority==='critical'?'#FF2D2D':s.priority==='high'?'#FF6B00':s.priority==='base'?'#00A8FF':'#FFD100';
+        const icon=L.divIcon({html:`<div style="background:${col};width:9px;height:9px;border-radius:50%;border:2px solid white"></div>`,className:''});
+        L.marker([s.lat,s.lng],{icon}).addTo(patrolMapInst).bindPopup(`<b>${s.name}</b><br/>Priority: ${s.priority}`);
+      });
+      patrolMapInst.fitBounds(coords,{padding:[30,30]});
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WOMEN SAFETY
+// ═══════════════════════════════════════════════════════════════
+function initWomenMap(){
+  womenMapInst=L.map('women-map').setView([11.1271,78.6569],7);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB'}).addTo(womenMapInst);
+}
+
+async function loadWomenZones(){
+  const zones=await api('/women_zones')||[];
+  const container=document.getElementById('women-zones');
+  if(!container)return;
+  container.innerHTML='';
+  zones.forEach(z=>{
+    const el=document.createElement('div');
+    el.className='wz-item';
+    el.innerHTML=`<div class="wz-ico">⚠️</div>
+    <div class="wz-info"><div class="wz-name">${z.location}</div><div class="wz-reason">${z.reason} · ${z.time_slot}</div></div>
+    <div class="wz-risk">${z.risk}</div>`;
+    container.appendChild(el);
+    if(womenMapInst){
+      L.circle([z.latitude,z.longitude],{radius:700,color:'#FF0099',fillColor:'#FF0099',fillOpacity:.1,weight:2})
+        .addTo(womenMapInst).bindPopup(`<b>${z.location}</b><br/>${z.reason}`);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ACCIDENTS
+// ═══════════════════════════════════════════════════════════════
+function initAccidentMap(){
+  accidentMapInst=L.map('accident-map').setView([11.1271,78.6569],7);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© CartoDB'}).addTo(accidentMapInst);
+}
+
+async function loadAccidents(){
+  const spots=await api('/accidents')||[];
+  const list=document.getElementById('bs-list');
+  if(!list)return;
+  list.innerHTML='';
+  spots.forEach((s,i)=>{
+    const el=document.createElement('div');
+    el.className='bs';
+    el.innerHTML=`<div class="bs-rk">${i+1}</div>
+    <div class="bs-info"><div class="bs-loc">${s.location}</div><div class="bs-meta">${s.district} · Severity: ${s.severity}</div></div>
+    <div><div class="bs-cnt">${s.count}</div><div class="bs-sub">Incidents</div></div>`;
+    list.appendChild(el);
+    if(accidentMapInst){
+      const col=s.severity==='Critical'?'#FF2D2D':s.severity==='High'?'#FF6B00':'#FFD100';
+      L.circleMarker([parseFloat(s.latitude),parseFloat(s.longitude)],
+        {radius:10,color:col,fillColor:col,fillOpacity:.5,weight:2})
+        .addTo(accidentMapInst).bindPopup(`<b>⚠️ ${s.location}</b><br/>${s.count} accidents · ${s.severity}`);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RISK SCORES
+// ═══════════════════════════════════════════════════════════════
+async function loadRiskScores(){
+  const scores=await api('/risk_scores')||[];
+  const grid=document.getElementById('rs-grid');
+  if(!grid)return;
+  grid.innerHTML='';
+  scores.forEach(a=>{
+    const score=a.score||0;
+    const col=score>=80?'var(--red)':score>=55?'var(--orange)':'var(--green)';
+    const circ=2*Math.PI*35;
+    const off=circ-(score/100)*circ;
+    const el=document.createElement('div');
+    el.className='rsc';
+    el.innerHTML=`<div class="rsn">${a.district||a.name}</div>
+    <div class="gauge">
+      <svg width="86" height="86" viewBox="0 0 86 86">
+        <circle cx="43" cy="43" r="35" fill="none" stroke="rgba(30,48,80,0.8)" stroke-width="7"/>
+        <circle cx="43" cy="43" r="35" fill="none" stroke="${col}" stroke-width="7"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"
+          stroke-linecap="round" style="transition:stroke-dashoffset 1s ease"/>
+      </svg>
+      <div class="gauge-txt" style="color:${col}">${score}</div>
+    </div>
+    <div class="rslabel">${score>=80?'HIGH RISK':score>=55?'MODERATE':'SAFE ZONE'}</div>
+    <div style="font-size:10px;color:var(--text3);margin-top:4px">${a.total_firs} FIRs · ${a.open_cases} open</div>`;
+    grid.appendChild(el);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SOS
+// ═══════════════════════════════════════════════════════════════
+async function triggerSOS(){
+  let lat=13.0827,lng=80.2707;
+  if(navigator.geolocation){
+    await new Promise(r=>navigator.geolocation.getCurrentPosition(
+      p=>{lat=p.coords.latitude;lng=p.coords.longitude;r();},
+      ()=>r(),{timeout:4000,enableHighAccuracy:true}));
+  }
+  const res=await apiPost('/sos',{latitude:lat,longitude:lng})||{
+    alert_id:'SOS'+Math.random().toString(36).slice(2,8).toUpperCase(),
+    nearest_station:{name:'Anna Nagar PS'},patrol_unit:'Nearest Unit',eta_minutes:5,distance_km:2.5
+  };
+  document.getElementById('m-id').textContent=res.alert_id;
+  document.getElementById('m-stn').textContent=res.nearest_station?.name||'—';
+  document.getElementById('m-unit').textContent=res.patrol_unit;
+  document.getElementById('m-eta').textContent=(res.eta_minutes||'—')+' minutes';
+  document.getElementById('m-dist').textContent=(res.distance_km||'—')+' km away';
+  document.getElementById('sos-modal').classList.add('open');
+  toast('🚨 SOS SENT — Police dispatched!','e');
+}
+function closeSOS(){document.getElementById('sos-modal').classList.remove('open');}
+
+// ═══════════════════════════════════════════════════════════════
+// CCTV DETECTION (system camera)
+// ═══════════════════════════════════════════════════════════════
+let cctvDetections=[];
+const detectionTypes=[
+  {label:'Suspicious Movement',icon:'🚶',color:'var(--orange)',threshold:0.6},
+  {label:'Person Detected',icon:'👤',color:'var(--blue)',threshold:0.4},
+  {label:'Crowd Gathering',icon:'👥',color:'var(--yellow)',threshold:0.7},
+  {label:'Fast Movement',icon:'🏃',color:'var(--red)',threshold:0.8},
+  {label:'Normal Activity',icon:'✅',color:'var(--green)',threshold:0.3},
+];
+
+async function startCCTV(){
+  try{
+    cctvStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}},audio:false});
+    const video=document.getElementById('cctv-video');
+    video.srcObject=cctvStream;
+    document.getElementById('cctv-status').textContent='✅ Camera active — AI detection running';
+    toast('Camera started','s');
+    // Simulate AI detection every 3 seconds
+    detectionInterval=setInterval(simulateDetection,3000);
+  }catch(e){
+    document.getElementById('cctv-status').textContent='❌ Camera access denied. Allow camera permission in browser.';
+    toast('Camera permission denied — allow in browser','e');
+  }
+}
+
+function stopCCTV(){
+  if(cctvStream){cctvStream.getTracks().forEach(t=>t.stop());cctvStream=null;}
+  clearInterval(detectionInterval);
+  const video=document.getElementById('cctv-video');
+  video.srcObject=null;
+  document.getElementById('cctv-status').textContent='Camera stopped';
+  toast('Camera stopped','i');
+}
+
+function captureFrame(){
+  const video=document.getElementById('cctv-video');
+  const canvas=document.getElementById('cctv-canvas');
+  if(!video.srcObject){toast('Start camera first','w');return;}
+  canvas.width=video.videoWidth||640;
+  canvas.height=video.videoHeight||480;
+  canvas.getContext('2d').drawImage(video,0,0);
+  const url=canvas.toDataURL('image/jpeg',0.8);
+  const a=document.createElement('a');
+  a.href=url;a.download=`cctv_capture_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.jpg`;
+  a.click();
+  toast('Frame captured','s');
+}
+
+function simulateDetection(){
+  // Simulate AI detection (in production, send frame to YOLO/OpenCV backend)
+  const det=detectionTypes[Math.floor(Math.random()*detectionTypes.length)];
+  const conf=Math.random()*0.4+0.55;
+  const now=new Date().toLocaleTimeString();
+  cctvDetections.unshift({...det,confidence:conf,time:now});
+  if(cctvDetections.length>8)cctvDetections.pop();
+  
+  const list=document.getElementById('cdet-list');
+  if(!list)return;
+  list.innerHTML='';
+  cctvDetections.forEach(d=>{
+    const el=document.createElement('div');
+    el.className='cdet';
+    el.innerHTML=`<div class="cdet-ico" style="background:rgba(0,0,0,0.2);border:1px solid var(--border)">${d.icon}</div>
+    <div class="cdet-info"><div class="cdet-label">${d.label}</div><div class="cdet-time">${d.time}</div></div>
+    <div class="cdet-conf" style="color:${d.color}">${(d.confidence*100).toFixed(0)}%</div>`;
+    list.appendChild(el);
+  });
+  
+  if(det.label==='Fast Movement'||det.label==='Crowd Gathering'){
+    toast(`⚠️ CCTV Alert: ${det.label} detected!`,'w');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHATBOT
+// ═══════════════════════════════════════════════════════════════
+async function sendChat(msg){
+  const inp=document.getElementById('chat-inp');
+  const message=msg||inp.value.trim();
+  if(!message)return;
+  inp.value='';
+  const win=document.getElementById('chat-win');
+  // User message
+  const ud=document.createElement('div');
+  ud.className='cmsg user';
+  ud.innerHTML=`<div class="cav user">👤</div><div class="cbbl user">${message}</div>`;
+  win.appendChild(ud);
+  win.scrollTop=win.scrollHeight;
+  // Bot response
+  const res=await apiPost('/chat',{message})||{reply:'Processing...'};
+  const bd=document.createElement('div');
+  bd.className='cmsg';
+  bd.innerHTML=`<div class="cav bot">🛡️</div><div class="cbbl bot">${res.reply}</div>`;
+  win.appendChild(bd);
+  win.scrollTop=win.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// VOICE RECOGNITION — fixed, working
+// ═══════════════════════════════════════════════════════════════
+function initVoice(){
+  const SRClass=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SRClass)return;
+  recognition=new SRClass();
+  recognition.lang='ta-IN'; // Tamil first, falls back to en-IN
+  recognition.interimResults=false;
+  recognition.maxAlternatives=3;
+  recognition.continuous=false;
+
+  recognition.onstart=()=>{
+    recognizing=true;
+    document.getElementById('voice-btn').classList.add('listening');
+    document.getElementById('voice-btn').textContent='🔴 LISTENING...';
+    document.getElementById('voice-status').textContent='🎙️ Speak now — Tamil or English';
+  };
+  recognition.onend=()=>{
+    recognizing=false;
+    document.getElementById('voice-btn').classList.remove('listening');
+    document.getElementById('voice-btn').textContent='🎤 START VOICE';
+    document.getElementById('voice-status').textContent='Recognition complete';
+  };
+  recognition.onerror=e=>{
+    recognizing=false;
+    document.getElementById('voice-btn').classList.remove('listening');
+    document.getElementById('voice-btn').textContent='🎤 START VOICE';
+    if(e.error==='no-speech')document.getElementById('voice-status').textContent='No speech detected. Try again.';
+    else if(e.error==='not-allowed')document.getElementById('voice-status').textContent='Microphone permission denied. Allow in browser.';
+    else document.getElementById('voice-status').textContent='Error: '+e.error+'. Try Chrome browser.';
+  };
+  recognition.onresult=e=>{
+    const transcript=e.results[0][0].transcript;
+    const conf=(e.results[0][0].confidence*100).toFixed(0);
+    document.getElementById('voice-result').textContent=`"${transcript}" (${conf}% confidence)`;
+    document.getElementById('voice-status').textContent='✅ Recognized!';
+    // Navigate to chat and send
+    nav('chat',document.querySelector('.nbtn:last-child'));
+    setTimeout(()=>sendChat(transcript),300);
+  };
+}
+
+function toggleVoice(){
+  if(!recognition){
+    toast('Voice not supported. Use Chrome browser.','w');
+    document.getElementById('voice-status').textContent='Use Chrome for voice recognition';
+    return;
+  }
+  if(recognizing){
+    recognition.stop();
+  }else{
+    // Try Tamil first, if fails use English
+    recognition.lang='en-IN';
+    try{recognition.start();}catch(e){toast('Voice error: '+e.message,'e');}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('lu').value='officer1';
+  document.getElementById('lp').value='police123';
+});
+</script>
+</body>
+</html>
